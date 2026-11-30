@@ -35,22 +35,24 @@ the app to Applications. The first open is blocked: go to System Settings → Pr
 Site changes deployed to Vercel appear in the app without reinstalling. Only changes in `macos/`
 need a rebuild and a fresh copy of the DMG.
 
-## Shop with Morrisons
+## Shop Groceries (Morrisons, Tesco, Sainsbury's)
 
-The Morrisons companion is built in, so no Chrome extension is needed in the app.
+The shopping companion is built in, so no Chrome extension is needed in the app.
 
-1. Open the planner's Shopping list, choose Morrisons, tick what you already have, then
-   **Shop Morrisons in this app**. The Shop window opens with your list on the left and Morrisons on the right.
-2. Sign in to Morrisons in the right-hand pane once; the app remembers it.
-3. Shop exactly as with the extension: one ingredient at a time, search, choose a product, **Add 1 pack**,
-   then **Added it — next item**. Checkout and payment are always yours.
+1. Open the planner's Shopping list, choose your supermarket, tick what you already have, then
+   **Shop <store> in this app**. The Shop window opens on that store, with your list on the left.
+2. Sign in to the supermarket in the right-hand pane once; the app remembers it.
+3. Shop one ingredient at a time: search, choose a product, **Add 1 pack**, then **Added it — next item**.
+   Checkout and payment are always yours.
 
-Also available from **View → Shop with Morrisons** (⇧⌘M). Morrisons links in the planner open in this window.
-Progress is saved in the app.
+Switch store any time with the **Supermarket** picker at the top of the panel; your list and ticks stay.
+Also available from **View → Shop Groceries** (⇧⌘M). Supermarket links in the planner open in this window.
 
 How it works: the Shop window loads the extension's own `panel.html`/`panel.js`/`product-reader.js`
 (copied from `extension/` at build time) and `chrome-shim.js` supplies the few Chrome APIs they use.
-Changes to the extension's Morrisons code reach the app on the next `macos/build.sh`.
+Each store has a page reader in `extension/product-reader.js`; site redesigns may need selector updates there.
+Tesco and Sainsbury's **Add 1 pack** reads the basket counter that appears after the first add; check the
+basket the first time you use it.
 
 ## Behaviour
 

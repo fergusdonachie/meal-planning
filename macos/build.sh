@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 NAME="The Weekly Table"
-VERSION="1.2.0"
+VERSION="1.3.0"
 OUT=build
 APP="$OUT/$NAME.app"
 rm -rf "$OUT"; mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
@@ -15,7 +15,7 @@ for arch in arm64 x86_64; do
 done
 lipo -create "$OUT"/bin-* -output "$APP/Contents/MacOS/WeeklyTable"; rm "$OUT"/bin-*
 
-# Shop window: the Morrisons companion panel, unchanged, plus the Chrome API shim
+# Shop window: the supermarket companion panel, unchanged, plus the Chrome API shim
 mkdir -p "$APP/Contents/Resources/shop"
 cp ../extension/{panel.html,panel.css,panel.js,model.js,product-reader.js} chrome-shim.js "$APP/Contents/Resources/shop/"
 

@@ -1,14 +1,42 @@
 {
   "manifest_version": 3,
-  "name": "The Weekly Table — Morrisons companion",
-  "version": "0.4.0",
-  "description": "Shop your weekly ingredients one at a time alongside Morrisons. Review each search, choose products and move through your list.",
+  "name": "The Weekly Table — supermarket companion",
+  "version": "0.5.0",
+  "description": "Shop your weekly ingredients one at a time alongside Morrisons, Tesco or Sainsbury’s. Review each search, choose products and move through your list.",
   "minimum_chrome_version": "116",
-  "permissions": ["storage", "scripting", "sidePanel"],
-  "host_permissions": ["https://groceries.morrisons.com/*", "https://fd-meal-planner.vercel.app/*"],
-  "background": { "service_worker": "background.js", "type": "module" },
-  "action": { "default_title": "Open your weekly Morrisons shopping list" },
-  "side_panel": { "default_path": "panel.html" },
-  "content_scripts": [{ "matches": ["https://fd-meal-planner.vercel.app/*"], "js": ["bridge.js"], "run_at": "document_idle" }],
-  "content_security_policy": { "extension_pages": "script-src 'self'; object-src 'none'" }
+  "permissions": [
+    "storage",
+    "scripting",
+    "sidePanel"
+  ],
+  "host_permissions": [
+    "https://groceries.morrisons.com/*",
+    "https://www.tesco.com/*",
+    "https://www.sainsburys.co.uk/*",
+    "https://fd-meal-planner.vercel.app/*"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "Open your weekly shopping list"
+  },
+  "side_panel": {
+    "default_path": "panel.html"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://fd-meal-planner.vercel.app/*"
+      ],
+      "js": [
+        "bridge.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none'"
+  }
 }

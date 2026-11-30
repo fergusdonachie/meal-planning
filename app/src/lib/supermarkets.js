@@ -4,7 +4,7 @@ export const STORE_KEY = 'weeklyTableSupermarket';
 export const SUPERMARKETS = [
   { id: 'tesco', name: 'Tesco', home: 'https://www.tesco.com/groceries/', search: 'https://www.tesco.com/shop/en-GB/search', parameter: 'query' },
   { id: 'morrisons', name: 'Morrisons', home: 'https://groceries.morrisons.com/', search: 'https://groceries.morrisons.com/search', parameter: 'q' },
-  { id: 'sainsburys', name: 'Sainsbury’s', home: 'https://www.sainsburys.co.uk/groceries/', search: 'https://www.sainsburys.co.uk/groceries/search', parameter: 'searchTerm' },
+  { id: 'sainsburys', name: 'Sainsbury’s', home: 'https://www.sainsburys.co.uk/gol-ui/groceries', search: 'https://www.sainsburys.co.uk/groceries/search', parameter: 'searchTerm' },
 ];
 
 export function getSupermarket(id) {

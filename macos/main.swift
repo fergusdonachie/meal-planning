@@ -7,7 +7,7 @@ import WebKit
 let appURL = URL(string: ProcessInfo.processInfo.environment["WEEKLY_TABLE_URL"] ?? "https://fd-meal-planner.vercel.app/week")!
 let appHost = appURL.host!
 
-// External links go to Chrome (or Edge) when installed, so the Morrisons companion extension is there.
+// External links go to Chrome (or Edge) when installed, so the shopping companion extension is there.
 // Falls back to the default browser.
 func openExternal(_ url: URL) {
     let preferred = ["com.google.Chrome", "com.microsoft.edgemac"]
@@ -22,7 +22,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     var webView: WKWebView!
     let shop = ShopController()
 
-    // Stands in for the Chrome extension's bridge: the planner's "Send to Morrisons" button posts the list here.
+    // Stands in for the Chrome extension's bridge: the planner's send-list button posts the list here.
     private static let bridge = """
     window.addEventListener('message', async (event) => {
       if (event.source !== window || event.origin !== location.origin || event.data?.type !== 'weekly-table-export') return;
@@ -47,7 +47,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .default()
         config.preferences.setValue(true, forKey: "developerExtrasEnabled")
-        config.applicationNameForUserAgent = "Version/18.0 Safari/605.1.15 WeeklyTableMac/1.2"
+        config.applicationNameForUserAgent = "Version/18.0 Safari/605.1.15 WeeklyTableMac/1.3"
         config.userContentController.addUserScript(WKUserScript(source: Self.bridge, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
         config.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "shopImport")
 
@@ -138,7 +138,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         let isMainFrame = action.targetFrame?.isMainFrame ?? true
         if isInternal || !isMainFrame {
             decisionHandler(.allow)
-        } else if isMorrisons(url) {
+        } else if isShopSite(url) {
             shop.show(url: url)
             decisionHandler(.cancel)
         } else {
@@ -152,7 +152,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                  for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
         if let url = action.request.url {
             if url.host == appHost, !url.path.hasPrefix("/downloads") { webView.load(action.request) }
-            else if isMorrisons(url) { shop.show(url: url) }
+            else if isShopSite(url) { shop.show(url: url) }
             else { openExternal(url) }
         }
         return nil
@@ -220,7 +220,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         ])
         add("View", [
             mi("This Week", #selector(goHome), "1"),
-            mi("Shop with Morrisons", #selector(openShop), "m", [.command, .shift]), mi("Reload", #selector(reload), "r"), .separator(),
+            mi("Shop Groceries", #selector(openShop), "m", [.command, .shift]), mi("Reload", #selector(reload), "r"), .separator(),
             mi("Actual Size", #selector(zoomReset), "0"), mi("Zoom In", #selector(zoomIn), "+"),
             mi("Zoom Out", #selector(zoomOut), "-"), .separator(),
             mi("Open in Browser", #selector(openInBrowser), "o", [.command, .shift]),

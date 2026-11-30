@@ -1,4 +1,6 @@
-# The Weekly Table — Morrisons companion v0.4
+# The Weekly Table — supermarket companion v0.5
+
+Shops Morrisons, Tesco or Sainsbury’s: pick the store with the Supermarket menu at the top of the panel.
 
 A Chrome/Edge side panel for shopping one ingredient at a time.
 
@@ -12,7 +14,7 @@ A Chrome/Edge side panel for shopping one ingredient at a time.
 
 To update an existing installation, replace the files in its original folder with
 those from the new ZIP, then click Reload on its card on the extensions page.
-Reload the meal-planner and Morrisons tabs too. Version 0.4 should appear on the
+Reload the meal-planner and Morrisons tabs too. Version 0.5 should appear on the
 extension card. Imported progress stays in this browser; old batch jobs do not run.
 
 Use Chrome 116 or newer, or an up-to-date Edge on a laptop or desktop.
@@ -22,7 +24,7 @@ This package is not an iPhone or Safari extension.
 
 1. In https://fd-meal-planner.vercel.app/ choose your meals and open Shopping list.
 2. Tick ingredients you already have. Select Morrisons as your supermarket and
-   click Send to Morrisons extension. Only the ingredients still needed are sent.
+   click Send to shopping extension. Only the ingredients still needed are sent.
    If sending is unavailable, use Download list instead and import the JSON file
    through List tools & help in the extension.
 3. Open the extension from its toolbar icon. Your full list and progress appear.

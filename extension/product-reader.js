@@ -115,3 +115,104 @@ export async function increaseBasketProduct(productUrl, expectedBefore, timeoutM
   }
   return { confirmed: false, quantity: read().quantity, clicked: true };
 }
+
+// Tesco and Sainsbury's. Each function below is injected on its own, so each carries its own
+// small site table. Tiles are found by the sites' stable test ids and component class names.
+export function readGrocerPage() {
+  const sites = {
+    'www.tesco.com': { card: '#list-content > li, li[data-auto-available]', title: 'h2 a[href*="/products/"]', path: /^\/(?:shop|groceries)\/en-GB\/products\/\d+\/?$/,
+      price: '.online-components-product-tile-price__text', unitPrice: '.online-components-product-tile-unit-price__subtext',
+      offer: '.online-components-product-tile-clubcard-promotion__wrapper', add: 'button[aria-label^="add 1 " i]',
+      gone: (card) => card.getAttribute('data-auto-available') === 'false' || !!card.querySelector('.online-components-product-tile-groceries-unavailable-product-message__status-message') },
+    'www.sainsburys.co.uk': { card: '[data-testid="gw-product-card"]', title: 'a[data-testid="gw-product-name"]', path: /^\/(?:groceries|gol-ui)\/product\/[a-z0-9-]+\/?$/i,
+      price: '[data-testid="gw-product-retail-price"] > :first-child', unitPrice: '[data-testid="gw-product-retail-price"] > :nth-child(2)',
+      offer: '[data-testid="gw-product-contextual-price"], [data-testid="gw-product-promotion-badges"]', add: 'button[data-testid="gw-add-to-basket"]', gone: () => false },
+  };
+  const site = sites[location.hostname];
+  if (!site) throw new Error('Open a Tesco or Sainsbury’s groceries page first.');
+  const clean = (value) => (value || '').replace(/\s+/g, ' ').trim();
+  const canonical = (value) => {
+    try {
+      const url = new URL(value, location.origin);
+      return url.origin === location.origin && site.path.test(url.pathname) ? url.origin + url.pathname.replace(/\/$/, '') : null;
+    } catch { return null; }
+  };
+  const enabled = (button) => button && !button.disabled && button.getAttribute('aria-disabled') !== 'true';
+  const products = [], seen = new Set();
+  for (const card of document.querySelectorAll(site.card)) {
+    const title = card.querySelector(site.title);
+    const url = canonical(title?.getAttribute('href'));
+    if (!url || seen.has(url)) continue;
+    seen.add(url);
+    const name = clean(title.getAttribute('title') || title.textContent);
+    if (!name) continue;
+    // Neither site shows pack size separately; it ends the product name ("Basmati Rice 1Kg").
+    const size = (name.match(/(\d+(?:\.\d+)?\s?(?:kg|g|ml|cl|l))$/i)?.[1] || '').replace(/\s/g, '').toLowerCase();
+    const add = card.querySelector(site.add);
+    const unavailable = site.gone(card) || /(out of stock|unavailable|not available)/i.test(clean(card.textContent));
+    products.push({ url, name, size, price: clean(card.querySelector(site.price)?.textContent),
+      unitPrice: clean(card.querySelector(site.unitPrice)?.textContent),
+      offer: clean(card.querySelector(site.offer)?.textContent).replace(/ Offer valid.*$/i, ''),
+      availability: unavailable ? 'unavailable' : enabled(add) ? 'addable' : 'unknown',
+      checkedAt: new Date().toISOString(), canAdd: Boolean(enabled(add) && !unavailable), source: 'current-page' });
+  }
+  return { url: location.href, checkedAt: new Date().toISOString(), products: products.slice(0, 150) };
+}
+
+// The product's basket count: 0 while only "Add" shows, the stepper's number once it is in the basket.
+export function inspectGrocerBasket(productUrl) {
+  const sites = { 'www.tesco.com': ['#list-content > li, li[data-auto-available]', 'button[aria-label^="add 1 " i]'],
+    'www.sainsburys.co.uk': ['[data-testid="gw-product-card"]', 'button[data-testid="gw-add-to-basket"]'] };
+  const site = sites[location.hostname];
+  if (!site) throw new Error('Open Tesco or Sainsbury’s first.');
+  const canonical = (href) => { try { const url = new URL(href, location.origin); return url.origin + url.pathname.replace(/\/$/, ''); } catch { return ''; } };
+  const card = [...document.querySelectorAll(site[0])].find((node) => [...node.querySelectorAll('a[href]')].some((link) => canonical(link.getAttribute('href')) === productUrl));
+  if (!card) return { found: false, quantity: null, canIncrease: false };
+  const input = card.querySelector('input[type="number"], input[inputmode="numeric"], input[name*="quantity" i], input[data-testid*="quantity" i], input[aria-label*="quantity" i]');
+  const add = card.querySelector(site[1]);
+  const increment = input && [...card.querySelectorAll('button')].find((button) => site[1] && button.matches(site[1]) || /(increase|increment|add one|add 1|plus)/i.test(`${button.getAttribute('aria-label')} ${button.dataset.testid}`));
+  const button = input ? increment : add;
+  const enabled = button && !button.disabled && button.getAttribute('aria-disabled') !== 'true';
+  const unavailable = /(out of stock|unavailable|not available)/i.test(card.textContent);
+  const raw = input ? input.value : add ? '0' : '';
+  return { found: true, quantity: /^\d+$/.test(raw) ? Number(raw) : null, canIncrease: Boolean(enabled && !unavailable), unavailable };
+}
+
+// One click only, then a bounded wait for that product's count to rise by exactly one.
+export async function increaseGrocerBasket(productUrl, expectedBefore, timeoutMs = 10000) {
+  const sites = { 'www.tesco.com': ['#list-content > li, li[data-auto-available]', 'button[aria-label^="add 1 " i]'],
+    'www.sainsburys.co.uk': ['[data-testid="gw-product-card"]', 'button[data-testid="gw-add-to-basket"]'] };
+  const site = sites[location.hostname];
+  if (!site) throw new Error('Open Tesco or Sainsbury’s first.');
+  if (!productUrl.startsWith(location.origin + '/')) throw new Error('That product belongs to a different shop.');
+  const canonical = (href) => { try { const url = new URL(href, location.origin); return url.origin + url.pathname.replace(/\/$/, ''); } catch { return ''; } };
+  const read = () => {
+    const card = [...document.querySelectorAll(site[0])].find((node) => [...node.querySelectorAll('a[href]')].some((link) => canonical(link.getAttribute('href')) === productUrl));
+    const input = card?.querySelector('input[type="number"], input[inputmode="numeric"], input[name*="quantity" i], input[data-testid*="quantity" i], input[aria-label*="quantity" i]');
+    const add = card?.querySelector(site[1]);
+    const raw = input ? input.value : add ? '0' : '';
+    return { card, input, add, quantity: /^\d+$/.test(raw) ? Number(raw) : null };
+  };
+  const initial = read();
+  if (!initial.card || initial.quantity !== expectedBefore) return { confirmed: false, quantity: initial.quantity, clicked: false };
+  const button = initial.input
+    ? [...initial.card.querySelectorAll('button')].find((node) => node.matches(site[1]) || /(increase|increment|add one|add 1|plus)/i.test(`${node.getAttribute('aria-label')} ${node.dataset.testid}`))
+    : initial.add;
+  if (!button || button.disabled || button.getAttribute('aria-disabled') === 'true' || button.closest('[hidden]')) return { confirmed: false, quantity: expectedBefore, clicked: false };
+  if (/(out of stock|unavailable|not available)/i.test(initial.card.textContent)) return { confirmed: false, quantity: expectedBefore, clicked: false };
+  button.click();
+  const deadline = Date.now() + Math.min(timeoutMs, 15000);
+  let stableSince = null;
+  while (Date.now() < deadline) {
+    const current = read();
+    if (current.quantity === expectedBefore + 1) {
+      stableSince ??= Date.now();
+      if (Date.now() - stableSince >= 1000) return { confirmed: true, quantity: current.quantity, clicked: true };
+    } else {
+      stableSince = null;
+      if (current.quantity != null && current.quantity !== expectedBefore) return { confirmed: false, quantity: current.quantity, clicked: true };
+    }
+    await new Promise((resolve) => setTimeout(resolve, 150));
+  }
+  return { confirmed: false, quantity: read().quantity, clicked: true };
+}

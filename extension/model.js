@@ -1,6 +1,17 @@
 export const MORRISONS_ORIGIN = 'https://groceries.morrisons.com';
 export const APP_ORIGIN = 'https://fd-meal-planner.vercel.app';
 
+// Supermarkets the panel can shop. Each search URL is the one the site settles on after redirects.
+export const STORES = {
+  morrisons: { id: 'morrisons', name: 'Morrisons', origin: MORRISONS_ORIGIN, searchPath: '/search', searchParam: 'q' },
+  tesco: { id: 'tesco', name: 'Tesco', origin: 'https://www.tesco.com', searchPath: '/shop/en-GB/search', searchParam: 'query' },
+  sainsburys: { id: 'sainsburys', name: 'Sainsbury’s', origin: 'https://www.sainsburys.co.uk', searchPath: '/groceries/search', searchParam: 'searchTerm' },
+};
+export const storeFor = (id) => STORES[id] || STORES.morrisons;
+export function storeForUrl(value) {
+  try { const { origin } = new URL(value); return Object.values(STORES).find((store) => store.origin === origin) || null; } catch { return null; }
+}
+
 export function validateImport(payload) {
   if (!payload || payload.version !== 1 || !Array.isArray(payload.items) || payload.items.length > 200) throw new Error('Choose a Weekly Table shopping-list export with up to 200 ingredients.');
   const string = (value, max) => typeof value === 'string' && value.length > 0 && value.length <= max;
@@ -23,10 +34,20 @@ export function productUrl(value) {
   } catch { return null; }
 }
 
-export function searchUrl(query) {
-  const url = new URL('/search', MORRISONS_ORIGIN);
-  url.searchParams.set('q', query.trim().slice(0, 300));
+export function searchUrl(query, storeId = 'morrisons') {
+  const store = storeFor(storeId);
+  const url = new URL(store.searchPath, store.origin);
+  url.searchParams.set(store.searchParam, query.trim().slice(0, 300));
   return url.href;
+}
+
+// True once the store's tab shows results for this exact query (paths may vary between site versions).
+export function isSearchFor(value, query, storeId = 'morrisons') {
+  const store = storeFor(storeId);
+  try {
+    const url = new URL(value);
+    return url.origin === store.origin && url.pathname.endsWith('/search') && url.searchParams.get(store.searchParam) === query.trim().slice(0, 300);
+  } catch { return false; }
 }
 
 export function ingredientQuery(item) {

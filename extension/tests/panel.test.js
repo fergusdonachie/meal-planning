@@ -42,7 +42,7 @@ async function setup() {
   await import(`../panel.js?test=${++serial}`);
   const click = (id) => document.getElementById(id).click();
   const search = () => document.getElementById('search-form').dispatchEvent(new window.Event('submit', { cancelable: true }));
-  return { document, state, searched, reads, adds, click, search, product,
+  return { document, window, state, searched, reads, adds, click, search, product,
     confirm: (value) => { confirmed = value; },
     defer: (promise) => { deferredRead = promise; },
     replace: (list) => onChange({ shoppingList: { newValue: list }, checked: { newValue: {} }, activeIngredient: { newValue: null }, queries: { newValue: {} } }, 'local'),
@@ -105,4 +105,15 @@ test('a double click on Next cannot check off an ingredient that has not been sh
   assert.deepEqual(h.state.checked, { rice: true });
   assert.equal(h.state.activeIngredient, 'carrots');
   assert.deepEqual(h.searched, [searchUrl('carrots')]);
+});
+test('switching supermarket searches that store and uses its reader', async () => {
+  const h = await setup();
+  const select = h.document.getElementById('store');
+  assert.deepEqual([...select.options].map((option) => option.value), ['morrisons', 'tesco', 'sainsburys']);
+  Object.defineProperty(select, 'value', { value: 'tesco' }); // linkedom has no option selection
+  select.dispatchEvent(new h.window.Event('change')); await settle(h.document);
+  assert.equal(h.state.store, 'tesco');
+  assert.match(h.document.querySelector('h1').textContent, /Tesco/);
+  h.search(); await pause(); await pause();
+  assert.deepEqual(h.searched, [searchUrl('rice', 'tesco')]);
 });

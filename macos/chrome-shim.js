@@ -16,7 +16,9 @@
       try {
         const { validateImport } = await import(new URL('model.js', location.href).href);
         const shoppingList = validateImport(payload);
-        await chrome.storage.local.set({ shoppingList, checked: {}, activeIngredient: null, queries: {}, batch: null });
+        const { STORES } = await import(new URL('model.js', location.href).href);
+        const store = STORES[payload?.store] ? { store: payload.store } : {};
+        await chrome.storage.local.set({ shoppingList, checked: {}, activeIngredient: null, queries: {}, batch: null, ...store });
         return { ok: true, count: shoppingList.items.length };
       } catch (error) { return { ok: false, error: error.message }; }
     },
