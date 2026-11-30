@@ -6,6 +6,9 @@ import { extensionShoppingList, sendShoppingListToExtension, downloadShoppingLis
 import { weekLabel } from "../lib/weeklyMenu";
 import { STORE_KEY, SUPERMARKETS, getSupermarket, ingredientSearchTerm, supermarketSearchUrl } from "../lib/supermarkets";
 
+// The Mac app has the Morrisons companion built in (its Shop window), so no extension is needed there.
+const IN_MAC_APP = typeof navigator !== "undefined" && /WeeklyTableMac\//.test(navigator.userAgent);
+
 const PANTRY_KEY = "weeklyTablePantryExcluded";
 function loadExcluded() {
   try {
@@ -120,7 +123,8 @@ export default function ShoppingListModal({ recipes, onClose }) {
     setSending(true);
     try {
       const result = await sendShoppingListToExtension(extensionShoppingList(sections));
-      setStatus(result.ok ? `${result.count} ingredients sent. Open the extension from your browser toolbar, check the first search term, then choose Search Morrisons.` : result.error || "The extension could not import the list.");
+      const next = result.app === "mac" ? "The Shop window is open: check the first search term, then choose Search Morrisons." : "Open the extension from your browser toolbar, check the first search term, then choose Search Morrisons.";
+      setStatus(result.ok ? `${result.count} ingredients sent. ${next}` : result.error || "The extension could not import the list.");
     } catch {
       setStatus("The extension could not import the list. Try the shopping-list file instead.");
     } finally { setSending(false); }
@@ -149,13 +153,13 @@ export default function ShoppingListModal({ recipes, onClose }) {
           </div>
           {storeId === "morrisons" && <div className="extension-handoff">
             <h3>Ready to shop in Morrisons?</h3>
-            <p>Tick ingredients you already have below, then send the remaining list. The extension helps you choose products one ingredient at a time.</p>
-            <button type="button" className="primary-action" disabled={!remaining || sending} onClick={sendToExtension}>{sending ? "Sending…" : "Send to Morrisons extension"}</button>
-            <details className="shopping-extras"><summary>Install or update the extension</summary><div className="shopping-actions">
+            <p>Tick ingredients you already have below, then send the remaining list. {IN_MAC_APP ? "The Shop window" : "The extension"} helps you choose products one ingredient at a time.</p>
+            <button type="button" className="primary-action" disabled={!remaining || sending} onClick={sendToExtension}>{sending ? "Sending…" : IN_MAC_APP ? "Shop Morrisons in this app" : "Send to Morrisons extension"}</button>
+            {!IN_MAC_APP && <details className="shopping-extras"><summary>Install or update the extension</summary><div className="shopping-actions">
               <a href="/downloads/weekly-table-morrisons.zip" download>Download extension v0.4 ↧</a>
               <a href="/downloads/morrisons-extension-setup.txt" target="_blank" rel="noopener noreferrer">Setup & update instructions ↗</a>
               <button type="button" className="addbtn" disabled={!remaining} onClick={() => downloadShoppingList(extensionShoppingList(sections))}>Download list instead</button>
-            </div></details>
+            </div></details>}
           </div>}
           <details className="shopping-extras"><summary>More shopping options</summary>
             <div className="store-search">

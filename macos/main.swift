@@ -17,15 +17,39 @@ func openExternal(_ url: URL) {
     NSWorkspace.shared.open([url], withApplicationAt: browser, configuration: NSWorkspace.OpenConfiguration())
 }
 
-final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandlerWithReply {
     var window: NSWindow!
     var webView: WKWebView!
+    let shop = ShopController()
+
+    // Stands in for the Chrome extension's bridge: the planner's "Send to Morrisons" button posts the list here.
+    private static let bridge = """
+    window.addEventListener('message', async (event) => {
+      if (event.source !== window || event.origin !== location.origin || event.data?.type !== 'weekly-table-export') return;
+      const { requestId, payload } = event.data;
+      if (typeof requestId !== 'string' || requestId.length > 100) return;
+      let result;
+      try { result = await window.webkit.messageHandlers.shopImport.postMessage(payload); }
+      catch { result = { ok: false, error: 'The Shop window could not import the list.' }; }
+      window.postMessage({ type: 'weekly-table-export-result', requestId, app: 'mac', ...result }, location.origin);
+    });
+    """
+
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage,
+                               replyHandler: @escaping (Any?, String?) -> Void) {
+        guard message.frameInfo.isMainFrame, message.frameInfo.securityOrigin.host == appHost else {
+            return replyHandler(["ok": false, "error": "Not allowed"], nil)
+        }
+        shop.importList(message.body) { replyHandler($0, nil) }
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .default()
         config.preferences.setValue(true, forKey: "developerExtrasEnabled")
-        config.applicationNameForUserAgent = "Version/18.0 Safari/605.1.15 WeeklyTableMac/1.1"
+        config.applicationNameForUserAgent = "Version/18.0 Safari/605.1.15 WeeklyTableMac/1.2"
+        config.userContentController.addUserScript(WKUserScript(source: Self.bridge, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+        config.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "shopImport")
 
         webView = WKWebView(frame: .zero, configuration: config)
         webView.navigationDelegate = self
@@ -44,6 +68,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         if !window.setFrameUsingName("MainWindow") { window.center() }
         window.makeKeyAndOrderFront(nil)
 
+        shop.onOpenPlanner = { [weak self] url in
+            if url.host == appHost { self?.webView.load(URLRequest(url: url)); self?.window.makeKeyAndOrderFront(nil) }
+            else { openExternal(url) }
+        }
         buildMenu()
         if let pending = pendingSignIn { pendingSignIn = nil; signIn(with: pending) }
         else { webView.load(URLRequest(url: appURL)) }
@@ -110,6 +138,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         let isMainFrame = action.targetFrame?.isMainFrame ?? true
         if isInternal || !isMainFrame {
             decisionHandler(.allow)
+        } else if isMorrisons(url) {
+            shop.show(url: url)
+            decisionHandler(.cancel)
         } else {
             openExternal(url)
             decisionHandler(.cancel)
@@ -121,6 +152,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                  for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
         if let url = action.request.url {
             if url.host == appHost, !url.path.hasPrefix("/downloads") { webView.load(action.request) }
+            else if isMorrisons(url) { shop.show(url: url) }
             else { openExternal(url) }
         }
         return nil
@@ -152,6 +184,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         webView.loadHTMLString(html, baseURL: nil)
     }
 
+    @objc func openShop() { shop.show() }
     @objc func goHome() { webView.load(URLRequest(url: appURL)) }
     @objc func reload() { webView.reload() }
     @objc func goBack() { webView.goBack() }
@@ -186,7 +219,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
             mi("Paste", #selector(NSText.paste(_:)), "v"), mi("Select All", #selector(NSText.selectAll(_:)), "a"),
         ])
         add("View", [
-            mi("This Week", #selector(goHome), "1"), mi("Reload", #selector(reload), "r"), .separator(),
+            mi("This Week", #selector(goHome), "1"),
+            mi("Shop with Morrisons", #selector(openShop), "m", [.command, .shift]), mi("Reload", #selector(reload), "r"), .separator(),
             mi("Actual Size", #selector(zoomReset), "0"), mi("Zoom In", #selector(zoomIn), "+"),
             mi("Zoom Out", #selector(zoomOut), "-"), .separator(),
             mi("Open in Browser", #selector(openInBrowser), "o", [.command, .shift]),

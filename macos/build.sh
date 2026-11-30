@@ -4,16 +4,20 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 NAME="The Weekly Table"
-VERSION="1.1.0"
+VERSION="1.2.0"
 OUT=build
 APP="$OUT/$NAME.app"
 rm -rf "$OUT"; mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
 # Binary
 for arch in arm64 x86_64; do
-  swiftc -O -target "$arch-apple-macos13.0" main.swift -o "$OUT/bin-$arch"
+  swiftc -O -target "$arch-apple-macos13.0" main.swift Shop.swift -o "$OUT/bin-$arch"
 done
 lipo -create "$OUT"/bin-* -output "$APP/Contents/MacOS/WeeklyTable"; rm "$OUT"/bin-*
+
+# Shop window: the Morrisons companion panel, unchanged, plus the Chrome API shim
+mkdir -p "$APP/Contents/Resources/shop"
+cp ../extension/{panel.html,panel.css,panel.js,model.js,product-reader.js} chrome-shim.js "$APP/Contents/Resources/shop/"
 
 # Icon
 swift make_icon.swift "$OUT/icon.png"

@@ -35,8 +35,26 @@ the app to Applications. The first open is blocked: go to System Settings → Pr
 Site changes deployed to Vercel appear in the app without reinstalling. Only changes in `macos/`
 need a rebuild and a fresh copy of the DMG.
 
+## Shop with Morrisons
+
+The Morrisons companion is built in, so no Chrome extension is needed in the app.
+
+1. Open the planner's Shopping list, choose Morrisons, tick what you already have, then
+   **Shop Morrisons in this app**. The Shop window opens with your list on the left and Morrisons on the right.
+2. Sign in to Morrisons in the right-hand pane once; the app remembers it.
+3. Shop exactly as with the extension: one ingredient at a time, search, choose a product, **Add 1 pack**,
+   then **Added it — next item**. Checkout and payment are always yours.
+
+Also available from **View → Shop with Morrisons** (⇧⌘M). Morrisons links in the planner open in this window.
+Progress is saved in the app.
+
+How it works: the Shop window loads the extension's own `panel.html`/`panel.js`/`product-reader.js`
+(copied from `extension/` at build time) and `chrome-shim.js` supplies the few Chrome APIs they use.
+Changes to the extension's Morrisons code reach the app on the next `macos/build.sh`.
+
 ## Behaviour
 
-- Supermarket and other external links open in your default browser.
+- Other supermarkets and external links open in Chrome (or Edge) if installed, so the Chrome extension
+  is there too; otherwise the default browser.
 - ⌘1 This Week · ⌘R Reload · ⌘[ / ⌘] Back/Forward · ⌘+ / ⌘− zoom · ⇧⌘O open current page in browser.
 - Window size/position is remembered.
