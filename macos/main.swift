@@ -7,6 +7,16 @@ import WebKit
 let appURL = URL(string: ProcessInfo.processInfo.environment["WEEKLY_TABLE_URL"] ?? "https://fd-meal-planner.vercel.app/week")!
 let appHost = appURL.host!
 
+// External links go to Chrome (or Edge) when installed, so the Morrisons companion extension is there.
+// Falls back to the default browser.
+func openExternal(_ url: URL) {
+    let preferred = ["com.google.Chrome", "com.microsoft.edgemac"]
+    guard let browser = preferred.lazy.compactMap({ NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) }).first else {
+        NSWorkspace.shared.open(url); return
+    }
+    NSWorkspace.shared.open([url], withApplicationAt: browser, configuration: NSWorkspace.OpenConfiguration())
+}
+
 final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate {
     var window: NSWindow!
     var webView: WKWebView!
@@ -101,7 +111,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         if isInternal || !isMainFrame {
             decisionHandler(.allow)
         } else {
-            NSWorkspace.shared.open(url)
+            openExternal(url)
             decisionHandler(.cancel)
         }
     }
@@ -111,7 +121,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                  for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
         if let url = action.request.url {
             if url.host == appHost, !url.path.hasPrefix("/downloads") { webView.load(action.request) }
-            else { NSWorkspace.shared.open(url) }
+            else { openExternal(url) }
         }
         return nil
     }
@@ -149,7 +159,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     @objc func zoomIn() { webView.pageZoom += 0.1 }
     @objc func zoomOut() { webView.pageZoom = max(0.5, webView.pageZoom - 0.1) }
     @objc func zoomReset() { webView.pageZoom = 1 }
-    @objc func openInBrowser() { if let u = webView.url { NSWorkspace.shared.open(u) } }
+    @objc func openInBrowser() { if let u = webView.url { openExternal(u) } }
 
     private func buildMenu() {
         let main = NSMenu()
