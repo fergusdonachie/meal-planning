@@ -15,6 +15,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .default()
         config.preferences.setValue(true, forKey: "developerExtrasEnabled")
+        config.applicationNameForUserAgent = "Version/18.0 Safari/605.1.15 WeeklyTableMac/1.1"
 
         webView = WKWebView(frame: .zero, configuration: config)
         webView.navigationDelegate = self
@@ -34,7 +35,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         window.makeKeyAndOrderFront(nil)
 
         buildMenu()
-        webView.load(URLRequest(url: appURL))
+        if let pending = pendingSignIn { pendingSignIn = nil; signIn(with: pending) }
+        else { webView.load(URLRequest(url: appURL)) }
+    }
+
+    // weeklytable://auth/confirm?token_hash=…&type=… — sent by the browser's "Open in The Weekly Table for Mac" link.
+    private var pendingSignIn: URL?
+    private var autoContinue = false
+
+    func application(_ application: NSApplication, open urls: [URL]) {
+        guard let url = urls.first(where: { $0.scheme == "weeklytable" }),
+              var parts = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return }
+        parts.scheme = appURL.scheme; parts.host = appHost; parts.port = appURL.port
+        parts.path = "/" + [url.host, url.path].compactMap { $0 }.joined().trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        guard parts.path == "/auth/confirm", let target = parts.url else { return }
+        if webView == nil { pendingSignIn = target } else { signIn(with: target) }
+        window?.makeKeyAndOrderFront(nil)
+    }
+
+    private func signIn(with url: URL) {
+        autoContinue = true
+        webView.load(URLRequest(url: url))
+    }
+
+    // The user already chose "Open in the Mac app", so press Continue for them.
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        guard autoContinue, webView.url?.path == "/auth/confirm" else { return }
+        autoContinue = false
+        webView.evaluateJavaScript("document.querySelector('form[action=\"/auth/confirm\"]')?.submit()")
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }

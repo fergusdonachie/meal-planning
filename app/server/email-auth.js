@@ -65,7 +65,12 @@ export async function protectEmailRequest(request, env, fetcher = fetch) {
     const type = url.searchParams.get('type');
     if (!validToken(token) || !validLinkType(type)) return page('<p>This sign-in link is incomplete. Request a fresh link.</p><a href="/auth/login">Get a new link</a>', 400);
     // Email scanners can visit this page without consuming the one-time link.
-    return page(`<p>Open your private household table on this device.</p><form action="/auth/confirm" method="post"><input type="hidden" name="token_hash" value="${escape(token)}"><input type="hidden" name="type" value="${type}"><button type="submit">Continue to our table</button></form><small>Continue only if you requested this sign-in link.</small>`);
+    // Mac browsers also get a hand-off to the Mac app, which can't receive https email links itself.
+    const agent = request.headers.get('user-agent') || '';
+    const macApp = agent.includes('Macintosh') && !agent.includes('WeeklyTableMac')
+      ? `<small>Using the Mac app? <a href="weeklytable://auth/confirm?token_hash=${escape(token)}&amp;type=${type}">Open in The Weekly Table for Mac</a> instead.</small>`
+      : '';
+    return page(`<p>Open your private household table on this device.</p><form action="/auth/confirm" method="post"><input type="hidden" name="token_hash" value="${escape(token)}"><input type="hidden" name="type" value="${type}"><button type="submit">Continue to our table</button></form><small>Continue only if you requested this sign-in link.</small>${macApp}`);
   }
   if (['/auth/login', '/auth/confirm', '/auth/logout'].includes(path)) {
     if (request.method !== 'POST') return reply('Method not allowed', 405, { Allow: path === '/auth/logout' ? 'POST' : 'GET, POST' });

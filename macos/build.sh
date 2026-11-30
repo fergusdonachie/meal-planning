@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 NAME="The Weekly Table"
-VERSION="1.0.0"
+VERSION="1.1.0"
 OUT=build
 APP="$OUT/$NAME.app"
 rm -rf "$OUT"; mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
@@ -39,6 +39,10 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>LSMinimumSystemVersion</key><string>13.0</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.food-and-drink</string>
   <key>NSHighResolutionCapable</key><true/>
+  <key>CFBundleURLTypes</key><array><dict>
+    <key>CFBundleURLName</key><string>uk.donachie.weeklytable.signin</string>
+    <key>CFBundleURLSchemes</key><array><string>weeklytable</string></array>
+  </dict></array>
 </dict></plist>
 PLIST
 
@@ -46,12 +50,16 @@ PLIST
 codesign --force --deep --sign - "$APP"
 
 # DMG with an Applications shortcut
-STAGE="$OUT/dmg"; mkdir -p "$STAGE"; cp -R "$APP" "$STAGE/"; ln -s /Applications "$STAGE/Applications"
+STAGE="$OUT/dmg"; trap 'rm -rf "$STAGE"' EXIT; mkdir -p "$STAGE"; cp -R "$APP" "$STAGE/"; ln -s /Applications "$STAGE/Applications"
 hdiutil create -volname "$NAME" -srcfolder "$STAGE" -ov -format UDZO "$OUT/TheWeeklyTable-$VERSION.dmg" >/dev/null
 rm -rf "$STAGE"
 
 if [[ "${1:-}" == "--install" ]]; then
   mkdir -p ~/Applications; rm -rf ~/Applications/"$NAME.app"; cp -R "$APP" ~/Applications/
+  # Make weeklytable:// sign-in links open the installed copy, not the build output.
+  LSR=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+  "$LSR" -u "$PWD/$APP" "$PWD/$STAGE/$NAME.app" 2>/dev/null || true
+  "$LSR" -f ~/Applications/"$NAME.app"
   echo "Installed to ~/Applications/$NAME.app"
 fi
 echo "Built $APP and $OUT/TheWeeklyTable-$VERSION.dmg"

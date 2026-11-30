@@ -36,6 +36,12 @@ test('GET confirmation does not consume the link; verification is same-origin PO
   assert.equal(calls, 0);
   assert.match(await result.text(), /Continue to our table/);
   assert.equal(result.headers.get('referrer-policy'), 'strict-origin');
+  assert.doesNotMatch(await (await protectEmailRequest(request('/auth/confirm?type=email&token_hash=' + token), env, fetcher)).text(), /weeklytable:/);
+  const mac = { headers: { 'user-agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Safari/605.1.15' } };
+  assert.match(await (await protectEmailRequest(request('/auth/confirm?type=email&token_hash=' + token, mac), env, fetcher)).text(), new RegExp(`weeklytable://auth/confirm\\?token_hash=${token}&amp;type=email`));
+  const inApp = { headers: { 'user-agent': mac.headers['user-agent'] + ' WeeklyTableMac/1.1' } };
+  assert.doesNotMatch(await (await protectEmailRequest(request('/auth/confirm?type=email&token_hash=' + token, inApp), env, fetcher)).text(), /weeklytable:/);
+  assert.equal(calls, 0);
   const crossSite = new Request(origin + '/auth/confirm', { method: 'POST', headers: { origin: 'https://elsewhere.example' } });
   assert.equal((await protectEmailRequest(crossSite, env, fetcher)).status, 403);
   assert.equal(calls, 0);
